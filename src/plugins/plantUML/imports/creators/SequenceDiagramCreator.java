@@ -34,6 +34,9 @@ public class SequenceDiagramCreator extends  DiagramCreator {
     // gap vp leaves between the top of a fragment and its first operand, for the "alt" / "loop" tab
     private static final int OPERAND_HEADER_HEIGHT = 18;
     private static final int FRAGMENT_SIDE_PADDING = 24;
+    // vp gives a recursive message no points on its own, so draw the loop explicitly
+    private static final int RECURSIVE_LOOP_WIDTH = 30;
+    private static final int RECURSIVE_LOOP_DROP = 20;
 
     // In case numbering isn't explicit in Puml, assume numbering in order of declaration.
     // Numbering is crucial for proper layout
@@ -69,6 +72,10 @@ public class SequenceDiagramCreator extends  DiagramCreator {
 
         // the auto layout doesn't keep the declared order, so put the lifelines back first
         restoreParticipantOrder(participantCodes, messageDatas);
+
+        // a recursive message has no points after auto layout, so give it a loop before the
+        // fragment and activation passes measure it
+        placeRecursiveMessages(messageDatas);
 
         // fragments go in after the auto layout, since they need to know where the messages ended up
         if (!fragments.isEmpty()) {
@@ -477,6 +484,57 @@ public class SequenceDiagramCreator extends  DiagramCreator {
         IDiagramElement shape = shapeMap.get(elementMap.get(code));
         Integer distance = shape == null ? null : distances.get(shape);
         return distance == null ? 0 : distance;
+    }
+
+    /*
+    a self message with activate/deactivate is a recursive message in vp: the arrow starts on
+    the current bar and ends on the nested bar. vp's auto layout leaves that connector empty,
+    so draw a right-hand loop from the outer bar to the inner one.
+    */
+    private void placeRecursiveMessages(List<MessageData> messages) {
+        for (int index = 0; index < messages.size(); index++) {
+            MessageData message = messages.get(index);
+            if (!message.isRecursive()) {
+                continue;
+            }
+            IMessageUIModel connector = messageShapes.get(message);
+            IDiagramElement lifeline = shapeMap.get(elementMap.get(message.getSourceID()));
+            if (connector == null || lifeline == null) {
+                continue;
+            }
+            ActivationData from = message.getFromActivation();
+            int depth = from == null ? 0 : from.getDepth();
+            int centre = lifeline.getX() + lifeline.getWidth() / 2;
+            int outerEdge = centre + depth * IActivationUIModel.BODY_WIDTH / 2
+                    + IActivationUIModel.BODY_WIDTH / 2;
+            int loopEdge = outerEdge + RECURSIVE_LOOP_WIDTH;
+            int innerEdge = outerEdge + IActivationUIModel.BODY_WIDTH / 2;
+            int top = recursiveMessageY(messages, index);
+            int bottom = top + RECURSIVE_LOOP_DROP;
+
+            connector.clearPoints();
+            connector.addPoint(new Point(outerEdge, top));
+            connector.addPoint(new Point(loopEdge, top));
+            connector.addPoint(new Point(loopEdge, bottom));
+            connector.addPoint(new Point(innerEdge, bottom));
+        }
+    }
+
+    // use the previous message's last point, or the next message's first point when it comes first
+    private int recursiveMessageY(List<MessageData> messages, int index) {
+        if (index > 0) {
+            Point[] previous = pointsOf(messages.get(index - 1));
+            if (previous.length > 0) {
+                return Arrays.stream(previous).mapToInt(point -> point.y).max().getAsInt() + 24;
+            }
+        }
+        if (index + 1 < messages.size()) {
+            Point[] next = pointsOf(messages.get(index + 1));
+            if (next.length > 0) {
+                return Arrays.stream(next).mapToInt(point -> point.y).min().getAsInt() - 24;
+            }
+        }
+        return 100;
     }
 
     private Point[] pointsOf(MessageData message) {
