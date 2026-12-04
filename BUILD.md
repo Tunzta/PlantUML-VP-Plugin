@@ -63,7 +63,8 @@ Copy-Item icons $STAGE -Recurse
 Copy-Item lib $STAGE -Recurse
 Copy-Item "$CLASSES\*" "$STAGE\classes" -Recurse
 
-Compress-Archive -Path "$STAGE\*" -DestinationPath "$BUILD\plugin-plantuml-vp-sequence-fix.zip" -Force
+# vp expects one plugin folder at the zip root, not loose files
+Compress-Archive -Path "$STAGE" -DestinationPath "$BUILD\plugin-plantuml-vp-sequence-fix.zip" -Force
 Write-Host "Built: $BUILD\plugin-plantuml-vp-sequence-fix.zip"
 ```
 
@@ -98,7 +99,8 @@ cp -R icons "$STAGE/"
 cp -R lib "$STAGE/"
 cp -R "$CLASSES/." "$STAGE/classes/"
 
-(cd "$STAGE" && zip -r "$BUILD/plugin-plantuml-vp-sequence-fix.zip" .)
+# vp expects one plugin folder at the zip root, not loose files
+(cd "$BUILD" && zip -r "plugin-plantuml-vp-sequence-fix.zip" "plugin-plantuml-vp-sequence-fix")
 echo "Built: $BUILD/plugin-plantuml-vp-sequence-fix.zip"
 ```
 
@@ -175,7 +177,7 @@ Expected:
 SequenceDiagramImporter regression tests passed
 ```
 
-Then stage the zip as in the Linux/macOS section: copy `plugin.xml`, `icons/`, `lib/` and the merged classes (`release-classes` overlaid by `build/classes`) into a folder and zip its contents.
+Then stage the zip as in the Linux/macOS section: copy `plugin.xml`, `icons/`, `lib/` and the merged classes (`release-classes` overlaid by `build/classes`) into a folder, then zip that folder itself so `plugin.xml` sits under `plugin-plantuml-vp-sequence-fix/` inside the archive.
 
 The produced zip from this build was `build/plugin-plantuml-vp-sequence-fix.zip`.
 

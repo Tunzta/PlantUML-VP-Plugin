@@ -20,5 +20,6 @@ cp -R "$ROOT/icons" "$STAGE/"
 cp -R "$ROOT/lib" "$STAGE/"
 cp -R "$CLASSES/." "$STAGE/classes/"
 
-(cd "$STAGE" && zip -r "$BUILD/plugin-plantuml-vp-sequence-fix.zip" .)
+# vp expects one plugin folder at the zip root, not loose files
+(cd "$BUILD" && zip -r "plugin-plantuml-vp-sequence-fix.zip" "plugin-plantuml-vp-sequence-fix")
 echo "Built: $BUILD/plugin-plantuml-vp-sequence-fix.zip"
