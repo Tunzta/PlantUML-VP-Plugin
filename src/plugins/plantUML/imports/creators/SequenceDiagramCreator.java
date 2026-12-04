@@ -515,6 +515,12 @@ public class SequenceDiagramCreator extends  DiagramCreator {
             connector.addPoint(new Point(outerEdge + RECURSIVE_LOOP_WIDTH, top));
             connector.addPoint(new Point(outerEdge + RECURSIVE_LOOP_WIDTH, bottom));
             connector.addPoint(new Point(innerEdge, bottom));
+
+            // vp otherwise recalculates the turning points and sends them far to the left
+            IConnectorUIModel shape = (IConnectorUIModel) connector;
+            shape.setRequestRebuild(false);
+            shape.setRequestRebuildFromEnd(false);
+            shape.setRequestRebuildToEnd(false);
         }
     }
 
