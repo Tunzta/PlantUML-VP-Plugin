@@ -139,6 +139,8 @@ public class SequenceDiagramImporterTest {
                 "The result comes back from C's bar to B's bar");
         expect(messages.get(3).getFromActivation() == first && messages.get(3).getToActivation() == first,
                 "A self message stays on the same bar");
+        expect(messages.get(3).isRecursive(), "A self message is imported as a recursive message");
+        expect(!messages.get(0).isRecursive(), "A message between two lifelines is not recursive");
         expect(messages.get(4).getFromActivation() == first && messages.get(4).getToActivation() == null,
                 "The response leaves B's bar");
         expect(messages.get(5).getToActivation() == nested, "A double activate links to the inner bar");

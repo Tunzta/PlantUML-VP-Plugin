@@ -192,6 +192,8 @@ public class SequenceDiagramImporter extends  DiagramImporter {
             if (message.getArrowConfiguration().getInclination2() != 0) {
                 messageData.setDuration(message.getArrowConfiguration().getInclination2());
             }
+            // a self message needs VP's recursive type, otherwise it is drawn as a plain arrow to the lifeline
+            if (((Message) message).isSelfMessage()) messageData.setRecursive(true);
         } else if (message instanceof  MessageExo) {
 
             switch (((MessageExo) message).getType()) {
