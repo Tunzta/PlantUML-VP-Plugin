@@ -5,7 +5,7 @@ This branch contains the sequence-diagram fix from PR #6:
 - `activate` / `deactivate` become real Visual Paradigm activation bars.
 - Nested activations are supported.
 - `alt` / `else` and nested combined fragments are imported instead of dropped.
-- Self messages are imported as Visual Paradigm recursive messages: the connector ends are the caller bar and the nested bar, not the same lifeline shape twice, and the loop points are snapped to those bars after layout.
+- Self messages are imported as Visual Paradigm recursive messages: the arrow is anchored to the caller bar and the nested bar, with explicit loop points, instead of to the middle of the lifeline.
 - Lifelines keep the order declared in PlantUML.
 
 The released `v1.0.0` zip does **not** contain this fix. Build this branch before installing.
