@@ -35,6 +35,9 @@ public class SequenceDiagramCreator extends  DiagramCreator {
     // gap vp leaves between the top of a fragment and its first operand, for the "alt" / "loop" tab
     private static final int OPERAND_HEADER_HEIGHT = 18;
     private static final int FRAGMENT_SIDE_PADDING = 24;
+    // short loop drawn on the existing activation bars
+    private static final int RECURSIVE_LOOP_WIDTH = 30;
+    private static final int RECURSIVE_LOOP_DROP = 20;
 
     // In case numbering isn't explicit in Puml, assume numbering in order of declaration.
     // Numbering is crucial for proper layout
@@ -82,8 +85,8 @@ public class SequenceDiagramCreator extends  DiagramCreator {
         // bars go last, once the fragments have finished pushing messages down
         activationDatas.forEach(activation -> placeActivation(activation, messageDatas));
 
-        // now the bars have bounds, point recursive connectors at them instead of the bare lifeline
-        attachRecursiveBars(messageDatas);
+        // vp stretches self-call connectors to the left; replace only their x-points after layout
+        reshapeRecursiveMessages(messageDatas);
 
         IDiagramElement[] iDiagramElements = sequenceDiagram.toDiagramElementArray();
 
@@ -484,24 +487,34 @@ public class SequenceDiagramCreator extends  DiagramCreator {
         return distance == null ? 0 : distance;
     }
 
-    // vp computes self-call endpoints from the connector's shapes, so swap them after the bars are placed
-    private void attachRecursiveBars(List<MessageData> messages) {
+    // keep vp's y positions so the nested bars stay put, but pull the x-points into a short loop
+    private void reshapeRecursiveMessages(List<MessageData> messages) {
         for (MessageData message : messages) {
             if (!message.isRecursive()) {
                 continue;
             }
             IMessageUIModel connector = messageShapes.get(message);
-            IActivationUIModel fromBar = activationShapes.get(message.getFromActivation());
-            IActivationUIModel toBar = activationShapes.get(message.getToActivation());
-            if (connector == null || fromBar == null || toBar == null) {
+            IDiagramElement lifeline = shapeMap.get(elementMap.get(message.getSourceID()));
+            if (connector == null || lifeline == null) {
                 continue;
             }
-            IConnectorUIModel shape = (IConnectorUIModel) connector;
-            shape.setFromShape(fromBar);
-            shape.setToShape(toBar);
-            shape.setRequestRebuild(true);
-            shape.setRequestRebuildFromEnd(true);
-            shape.setRequestRebuildToEnd(true);
+            Point[] points = pointsOf(message);
+            ActivationData from = message.getFromActivation();
+            ActivationData to = message.getToActivation();
+            int half = lifeline.getWidth() / 2 + IActivationUIModel.BODY_WIDTH / 2;
+            int outerEdge = half + (from == null ? 0 : from.getDepth()) * IActivationUIModel.BODY_WIDTH / 2;
+            int innerEdge = half + (to == null ? 0 : to.getDepth()) * IActivationUIModel.BODY_WIDTH / 2;
+            int top = points.length == 0 ? 100 : points[0].y;
+            int bottom = points.length == 0 ? top + RECURSIVE_LOOP_DROP : points[points.length - 1].y;
+            if (bottom <= top) {
+                bottom = top + RECURSIVE_LOOP_DROP;
+            }
+
+            connector.clearPoints();
+            connector.addPoint(new Point(outerEdge, top));
+            connector.addPoint(new Point(outerEdge + RECURSIVE_LOOP_WIDTH, top));
+            connector.addPoint(new Point(outerEdge + RECURSIVE_LOOP_WIDTH, bottom));
+            connector.addPoint(new Point(innerEdge, bottom));
         }
     }
 
