@@ -500,6 +500,8 @@ public class SequenceDiagramCreator extends  DiagramCreator {
             shape.setFromShape(fromBar);
             shape.setToShape(toBar);
             shape.setRequestRebuild(true);
+            shape.setRequestRebuildFromEnd(true);
+            shape.setRequestRebuildToEnd(true);
         }
     }
 
