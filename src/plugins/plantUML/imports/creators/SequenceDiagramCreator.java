@@ -508,16 +508,11 @@ public class SequenceDiagramCreator extends  DiagramCreator {
             int fromDepth = from == null ? 0 : from.getDepth();
             int toDepth = to == null ? 0 : to.getDepth();
             // connector points are relative to their own end shape, not absolute diagram coordinates
-            // when the ends are bars, their depth is already baked into the shape position
-            int outerEdge = fromShape instanceof IActivationUIModel
-                    ? fromShape.getWidth()
-                    : fromShape.getWidth() / 2 + fromDepth * IActivationUIModel.BODY_WIDTH / 2
-                            + IActivationUIModel.BODY_WIDTH / 2;
+            int outerEdge = fromShape.getWidth() / 2 + fromDepth * IActivationUIModel.BODY_WIDTH / 2
+                    + IActivationUIModel.BODY_WIDTH / 2;
             int loopEdge = outerEdge + RECURSIVE_LOOP_WIDTH;
-            int innerEdge = toShape instanceof IActivationUIModel
-                    ? toShape.getWidth()
-                    : toShape.getWidth() / 2 + toDepth * IActivationUIModel.BODY_WIDTH / 2
-                            + IActivationUIModel.BODY_WIDTH / 2;
+            int innerEdge = toShape.getWidth() / 2 + toDepth * IActivationUIModel.BODY_WIDTH / 2
+                    + IActivationUIModel.BODY_WIDTH / 2;
             int top = recursiveMessageY(messages, index);
             int bottom = top + RECURSIVE_LOOP_DROP;
 
@@ -605,6 +600,18 @@ public class SequenceDiagramCreator extends  DiagramCreator {
         IModelElement fromElement = elementMap.get(fromCode);
         IModelElement toElement = elementMap.get(toCode);
         checkForCallOperation(toElement, messageModel, messageData);
+        // a recursive message must start at the caller's bar and end at the nested bar,
+        // otherwise vp anchors the arrow to the middle of the lifeline
+        if (messageData.isRecursive()) {
+            IActivation fromActivation = activationModels.get(messageData.getFromActivation());
+            IActivation toActivation = activationModels.get(messageData.getToActivation());
+            if (fromActivation != null) {
+                messageModel.setFromActivation(fromActivation);
+            }
+            if (toActivation != null) {
+                messageModel.setToActivation(toActivation);
+            }
+        }
         IShapeUIModel fromShape = (IShapeUIModel) shapeMap.get(fromElement);
         IShapeUIModel toShape = (IShapeUIModel) shapeMap.get(toElement);
         if (messageData.isFound()) {
@@ -622,21 +629,7 @@ public class SequenceDiagramCreator extends  DiagramCreator {
             messageModel.setTo(toElement);
         }
 
-        if (messageData.isRecursive()) {
-            IActivation fromActivation = activationModels.get(messageData.getFromActivation());
-            IActivation toActivation = activationModels.get(messageData.getToActivation());
-            if (fromActivation != null) {
-                messageModel.setFromActivation(fromActivation);
-                // both ends are the same lifeline; vp needs the two different bars as connector ends
-                fromShape = activationShapes.get(messageData.getFromActivation());
-            }
-            if (toActivation != null) {
-                messageModel.setToActivation(toActivation);
-                toShape = activationShapes.get(messageData.getToActivation());
-            }
-        }
-
-        // normal messages are not attached to their bars with setFromActivation / setToActivation
+        // messages are deliberately not attached to their bars with setFromActivation / setToActivation
         // when they are, vp treats them as nested calls, renumbers them 1.1, 1.1.1 ... over plantuml's
         // numbering and adds extra bars of its own, so the bars are just drawn in the right place instead
         handleActionTypes(messageData, messageModel);
