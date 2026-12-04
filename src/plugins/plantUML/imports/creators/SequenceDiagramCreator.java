@@ -35,9 +35,6 @@ public class SequenceDiagramCreator extends  DiagramCreator {
     // gap vp leaves between the top of a fragment and its first operand, for the "alt" / "loop" tab
     private static final int OPERAND_HEADER_HEIGHT = 18;
     private static final int FRAGMENT_SIDE_PADDING = 24;
-    // short loop drawn from the outer bar to the nested bar
-    private static final int RECURSIVE_LOOP_WIDTH = 30;
-    private static final int RECURSIVE_LOOP_DROP = 20;
 
     // In case numbering isn't explicit in Puml, assume numbering in order of declaration.
     // Numbering is crucial for proper layout
@@ -48,7 +45,6 @@ public class SequenceDiagramCreator extends  DiagramCreator {
     private final Map<MessageData, IShapeUIModel> lostFoundShapes = new HashMap<>();
     private final Map<ActivationData, IActivation> activationModels = new HashMap<>();
     private final Map<ActivationData, IActivationUIModel> activationShapes = new HashMap<>();
-    private List<MessageData> messageList = new ArrayList<>();
 
     public SequenceDiagramCreator(String diagramTitle) {
         super(diagramTitle);
@@ -65,10 +61,7 @@ public class SequenceDiagramCreator extends  DiagramCreator {
         lifelineDatas.forEach(this::createLifeline);
         actorDatas.forEach(this::createActor);
         activationDatas.forEach(this::createActivation);
-        messageList = messageDatas;
-        for (int index = 0; index < messageDatas.size(); index++) {
-            createMessage(messageDatas.get(index), index);
-        }
+        messageDatas.forEach(this::createMessage);
         refDatas.forEach(this::createRef);
         noteDatas.forEach(this::createNote);
 
@@ -88,6 +81,9 @@ public class SequenceDiagramCreator extends  DiagramCreator {
 
         // bars go last, once the fragments have finished pushing messages down
         activationDatas.forEach(activation -> placeActivation(activation, messageDatas));
+
+        // now the bars have bounds, point recursive connectors at them instead of the bare lifeline
+        attachRecursiveBars(messageDatas);
 
         IDiagramElement[] iDiagramElements = sequenceDiagram.toDiagramElementArray();
 
@@ -488,21 +484,25 @@ public class SequenceDiagramCreator extends  DiagramCreator {
         return distance == null ? 0 : distance;
     }
 
-    // follow the previous message's y so the short loop sits on the new activation bar
-    private int recursiveY(int index) {
-        if (index > 0) {
-            Point[] previous = pointsOf(messageList.get(index - 1));
-            if (previous.length > 0) {
-                return Arrays.stream(previous).mapToInt(point -> point.y).max().getAsInt() + 24;
+    // vp computes self-call endpoints from the connector's shapes, so swap them after the bars are placed
+    private void attachRecursiveBars(List<MessageData> messages) {
+        for (MessageData message : messages) {
+            if (!message.isRecursive()) {
+                continue;
             }
-        }
-        if (index + 1 < messageList.size()) {
-            Point[] next = pointsOf(messageList.get(index + 1));
-            if (next.length > 0) {
-                return Arrays.stream(next).mapToInt(point -> point.y).min().getAsInt() - 24;
+            IMessageUIModel connector = messageShapes.get(message);
+            IActivationUIModel fromBar = activationShapes.get(message.getFromActivation());
+            IActivationUIModel toBar = activationShapes.get(message.getToActivation());
+            if (connector == null || fromBar == null || toBar == null) {
+                continue;
             }
+            IConnectorUIModel shape = (IConnectorUIModel) connector;
+            shape.setFromShape(fromBar);
+            shape.setToShape(toBar);
+            shape.setRequestRebuild(true);
+            shape.setRequestRebuildFromEnd(true);
+            shape.setRequestRebuildToEnd(true);
         }
-        return 100;
     }
 
     private Point[] pointsOf(MessageData message) {
@@ -551,7 +551,7 @@ public class SequenceDiagramCreator extends  DiagramCreator {
         refShape.fitSize();
      }
 
-    private void createMessage(MessageData messageData, int index) {
+    private void createMessage(MessageData messageData) {
 
         IMessage messageModel = IModelElementFactory.instance().createMessage();
         messageModel.setName(messageData.getName());
@@ -581,34 +581,24 @@ public class SequenceDiagramCreator extends  DiagramCreator {
             messageModel.setTo(toElement);
         }
 
-        // a recursive message uses the two bars as its connector ends and gets a short loop now,
-        // before vp can stretch it into a straight line
-        Point[] connectorPoints = null;
+        // let vp attach a recursive message to the bars; it draws the arrow itself
         if (messageData.isRecursive()) {
             IActivation fromActivation = activationModels.get(messageData.getFromActivation());
             IActivation toActivation = activationModels.get(messageData.getToActivation());
             if (fromActivation != null) {
                 messageModel.setFromActivation(fromActivation);
-                fromShape = activationShapes.get(messageData.getFromActivation());
             }
             if (toActivation != null) {
                 messageModel.setToActivation(toActivation);
-                toShape = activationShapes.get(messageData.getToActivation());
             }
-            int edge = IActivationUIModel.BODY_WIDTH;
-            int loopEdge = edge + RECURSIVE_LOOP_WIDTH;
-            int top = recursiveY(index);
-            int bottom = top + RECURSIVE_LOOP_DROP;
-            connectorPoints = new Point[]{
-                    new Point(edge, top),
-                    new Point(loopEdge, top),
-                    new Point(loopEdge, bottom),
-                    new Point(edge, bottom)};
         }
 
+        // normal messages are deliberately not attached to their bars with setFromActivation / setToActivation
+        // when they are, vp treats them as nested calls, renumbers them 1.1, 1.1.1 ... over plantuml's
+        // numbering and adds extra bars of its own, so the bars are just drawn in the right place instead
         handleActionTypes(messageData, messageModel);
         IMessageUIModel connector = (IMessageUIModel) diagramManager.createConnector(
-                sequenceDiagram, messageModel, fromShape, toShape, connectorPoints);
+                sequenceDiagram, messageModel, fromShape, toShape, null);
         if (messageData.isRecursive()) {
             // a self call reads as a curved loop, not a straight line between two bars
             ((IConnectorUIModel) connector).setConnectorStyle(IConnectorUIModel.CS_CURVE);
