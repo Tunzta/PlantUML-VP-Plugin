@@ -3,6 +3,7 @@ package plugins.plantUML.imports.creators;
 import com.vp.plugin.ApplicationManager;
 import com.vp.plugin.DiagramManager;
 import com.vp.plugin.diagram.*;
+import com.vp.plugin.diagram.IConnectorUIModel;
 import com.vp.plugin.diagram.connector.IMessageUIModel;
 import com.vp.plugin.diagram.shape.IActivationUIModel;
 import com.vp.plugin.diagram.shape.ICombinedFragmentUIModel;
@@ -573,6 +574,10 @@ public class SequenceDiagramCreator extends  DiagramCreator {
         handleActionTypes(messageData, messageModel);
         IMessageUIModel connector = (IMessageUIModel) diagramManager.createConnector(
                 sequenceDiagram, messageModel, fromShape, toShape, null);
+        if (messageData.isRecursive()) {
+            // a self call reads as a curved loop, not a straight line between two bars
+            ((IConnectorUIModel) connector).setConnectorStyle(IConnectorUIModel.CS_CURVE);
+        }
         messageShapes.put(messageData, connector);
     }
 
