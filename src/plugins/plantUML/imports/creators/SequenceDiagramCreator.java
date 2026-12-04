@@ -81,6 +81,10 @@ public class SequenceDiagramCreator extends  DiagramCreator {
 
         // bars go last, once the fragments have finished pushing messages down
         activationDatas.forEach(activation -> placeActivation(activation, messageDatas));
+
+        // now the bars have bounds, point recursive connectors at them instead of the bare lifeline
+        attachRecursiveBars(messageDatas);
+
         IDiagramElement[] iDiagramElements = sequenceDiagram.toDiagramElementArray();
 
         for (IDiagramElement diagramElement : iDiagramElements) {
@@ -478,6 +482,25 @@ public class SequenceDiagramCreator extends  DiagramCreator {
         IDiagramElement shape = shapeMap.get(elementMap.get(code));
         Integer distance = shape == null ? null : distances.get(shape);
         return distance == null ? 0 : distance;
+    }
+
+    // vp computes self-call endpoints from the connector's shapes, so swap them after the bars are placed
+    private void attachRecursiveBars(List<MessageData> messages) {
+        for (MessageData message : messages) {
+            if (!message.isRecursive()) {
+                continue;
+            }
+            IMessageUIModel connector = messageShapes.get(message);
+            IActivationUIModel fromBar = activationShapes.get(message.getFromActivation());
+            IActivationUIModel toBar = activationShapes.get(message.getToActivation());
+            if (connector == null || fromBar == null || toBar == null) {
+                continue;
+            }
+            IConnectorUIModel shape = (IConnectorUIModel) connector;
+            shape.setFromShape(fromBar);
+            shape.setToShape(toBar);
+            shape.setRequestRebuild(true);
+        }
     }
 
     private Point[] pointsOf(MessageData message) {
