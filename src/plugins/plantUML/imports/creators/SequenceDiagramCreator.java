@@ -35,6 +35,9 @@ public class SequenceDiagramCreator extends  DiagramCreator {
     // gap vp leaves between the top of a fragment and its first operand, for the "alt" / "loop" tab
     private static final int OPERAND_HEADER_HEIGHT = 18;
     private static final int FRAGMENT_SIDE_PADDING = 24;
+    // short loop drawn from the outer bar to the nested bar
+    private static final int RECURSIVE_LOOP_WIDTH = 30;
+    private static final int RECURSIVE_LOOP_DROP = 20;
 
     // In case numbering isn't explicit in Puml, assume numbering in order of declaration.
     // Numbering is crucial for proper layout
@@ -84,6 +87,7 @@ public class SequenceDiagramCreator extends  DiagramCreator {
 
         // now the bars have bounds, point recursive connectors at them instead of the bare lifeline
         attachRecursiveBars(messageDatas);
+        shapeRecursiveMessages(messageDatas);
 
         IDiagramElement[] iDiagramElements = sequenceDiagram.toDiagramElementArray();
 
@@ -499,8 +503,49 @@ public class SequenceDiagramCreator extends  DiagramCreator {
             IConnectorUIModel shape = (IConnectorUIModel) connector;
             shape.setFromShape(fromBar);
             shape.setToShape(toBar);
-            shape.setRequestRebuild(true);
         }
+    }
+
+    // the ends are bars now, so the loop points are a short right-hand detour relative to them
+    private void shapeRecursiveMessages(List<MessageData> messages) {
+        for (int index = 0; index < messages.size(); index++) {
+            MessageData message = messages.get(index);
+            if (!message.isRecursive()) {
+                continue;
+            }
+            IMessageUIModel connector = messageShapes.get(message);
+            if (connector == null) {
+                continue;
+            }
+            int outerEdge = IActivationUIModel.BODY_WIDTH;
+            int innerEdge = IActivationUIModel.BODY_WIDTH;
+            int loopEdge = outerEdge + RECURSIVE_LOOP_WIDTH;
+            int top = recursiveMessageY(messages, index);
+            int bottom = top + RECURSIVE_LOOP_DROP;
+
+            connector.clearPoints();
+            connector.addPoint(new Point(outerEdge, top));
+            connector.addPoint(new Point(loopEdge, top));
+            connector.addPoint(new Point(loopEdge, bottom));
+            connector.addPoint(new Point(innerEdge, bottom));
+        }
+    }
+
+    // use the previous message's last point, or the next message's first point when it comes first
+    private int recursiveMessageY(List<MessageData> messages, int index) {
+        if (index > 0) {
+            Point[] previous = pointsOf(messages.get(index - 1));
+            if (previous.length > 0) {
+                return Arrays.stream(previous).mapToInt(point -> point.y).max().getAsInt() + 24;
+            }
+        }
+        if (index + 1 < messages.size()) {
+            Point[] next = pointsOf(messages.get(index + 1));
+            if (next.length > 0) {
+                return Arrays.stream(next).mapToInt(point -> point.y).min().getAsInt() - 24;
+            }
+        }
+        return 100;
     }
 
     private Point[] pointsOf(MessageData message) {
