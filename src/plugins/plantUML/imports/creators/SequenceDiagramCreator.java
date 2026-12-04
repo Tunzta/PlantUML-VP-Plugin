@@ -5,6 +5,7 @@ import com.vp.plugin.DiagramManager;
 import com.vp.plugin.diagram.*;
 import com.vp.plugin.diagram.IConnectorUIModel;
 import com.vp.plugin.diagram.connector.IMessageUIModel;
+import com.vp.plugin.diagram.property.IDiagramElementProperty;
 import com.vp.plugin.diagram.shape.IActivationUIModel;
 import com.vp.plugin.diagram.shape.ICombinedFragmentUIModel;
 import com.vp.plugin.diagram.shape.IInteractionActorUIModel;
@@ -510,11 +511,20 @@ public class SequenceDiagramCreator extends  DiagramCreator {
                 bottom = top + RECURSIVE_LOOP_DROP;
             }
 
-            connector.clearPoints();
-            connector.addPoint(new Point(outerEdge, top));
-            connector.addPoint(new Point(outerEdge + RECURSIVE_LOOP_WIDTH, top));
-            connector.addPoint(new Point(outerEdge + RECURSIVE_LOOP_WIDTH, bottom));
-            connector.addPoint(new Point(innerEdge, bottom));
+            int loopEdge = outerEdge + RECURSIVE_LOOP_WIDTH;
+            String encoded = outerEdge + "," + top + ";" + loopEdge + "," + top + ";"
+                    + loopEdge + "," + bottom + ";" + innerEdge + "," + bottom + ";";
+            IDiagramElementProperty pointsProperty = connector.getDiagramElementPropertyByName("_points");
+            if (pointsProperty != null) {
+                // write the stored form directly; addPoint lets vp recalculate to the left
+                pointsProperty.setValue(encoded);
+            } else {
+                connector.clearPoints();
+                connector.addPoint(new Point(outerEdge, top));
+                connector.addPoint(new Point(loopEdge, top));
+                connector.addPoint(new Point(loopEdge, bottom));
+                connector.addPoint(new Point(innerEdge, bottom));
+            }
         }
     }
 
