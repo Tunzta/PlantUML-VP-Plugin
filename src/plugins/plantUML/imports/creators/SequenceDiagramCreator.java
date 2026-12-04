@@ -498,21 +498,17 @@ public class SequenceDiagramCreator extends  DiagramCreator {
                 continue;
             }
             IMessageUIModel connector = messageShapes.get(message);
-            IDiagramElement fromShape = connector == null ? null : connector.getFromShape();
-            IDiagramElement toShape = connector == null ? null : connector.getToShape();
-            if (fromShape == null || toShape == null) {
+            IDiagramElement lifeline = shapeMap.get(elementMap.get(message.getSourceID()));
+            if (connector == null || lifeline == null) {
                 continue;
             }
             ActivationData from = message.getFromActivation();
-            ActivationData to = message.getToActivation();
-            int fromDepth = from == null ? 0 : from.getDepth();
-            int toDepth = to == null ? 0 : to.getDepth();
-            // connector points are relative to their own end shape, not absolute diagram coordinates
-            int outerEdge = fromShape.getWidth() / 2 + fromDepth * IActivationUIModel.BODY_WIDTH / 2
+            int depth = from == null ? 0 : from.getDepth();
+            int centre = lifeline.getX() + lifeline.getWidth() / 2;
+            int outerEdge = centre + depth * IActivationUIModel.BODY_WIDTH / 2
                     + IActivationUIModel.BODY_WIDTH / 2;
             int loopEdge = outerEdge + RECURSIVE_LOOP_WIDTH;
-            int innerEdge = toShape.getWidth() / 2 + toDepth * IActivationUIModel.BODY_WIDTH / 2
-                    + IActivationUIModel.BODY_WIDTH / 2;
+            int innerEdge = outerEdge + IActivationUIModel.BODY_WIDTH / 2;
             int top = recursiveMessageY(messages, index);
             int bottom = top + RECURSIVE_LOOP_DROP;
 
