@@ -555,7 +555,19 @@ public class SequenceDiagramCreator extends  DiagramCreator {
             messageModel.setTo(toElement);
         }
 
-        // messages are deliberately not attached to their bars with setFromActivation / setToActivation
+        // let vp attach a recursive message to the bars; it draws the arrow itself
+        if (messageData.isRecursive()) {
+            IActivation fromActivation = activationModels.get(messageData.getFromActivation());
+            IActivation toActivation = activationModels.get(messageData.getToActivation());
+            if (fromActivation != null) {
+                messageModel.setFromActivation(fromActivation);
+            }
+            if (toActivation != null) {
+                messageModel.setToActivation(toActivation);
+            }
+        }
+
+        // normal messages are deliberately not attached to their bars with setFromActivation / setToActivation
         // when they are, vp treats them as nested calls, renumbers them 1.1, 1.1.1 ... over plantuml's
         // numbering and adds extra bars of its own, so the bars are just drawn in the right place instead
         handleActionTypes(messageData, messageModel);
@@ -574,8 +586,8 @@ public class SequenceDiagramCreator extends  DiagramCreator {
             messageModel.setActionType(IModelElementFactory.instance().createActionTypeDestroy());
         }
         else if (messageData.isRecursive()) {
-            // vp draws a self message from the lifeline/bar itself; no connector points needed
-            messageModel.setType(IMessage.TYPE_SELF_MESSAGE);
+            // vp draws the recursive arrow from the from-bar to the to-bar; no connector points needed
+            messageModel.setType(IMessage.TYPE_RECURSIVE_MESSAGE);
         }
         else if (messageData.isDuration()) {
             messageModel.setType(IMessage.TYPE_DURATION_MESSAGE);
