@@ -5,3 +5,4 @@ plugins.plantUML.iml
 .classpath
 .project
 classes
+/build/

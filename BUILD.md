@@ -113,6 +113,73 @@ If `--release 8` is unavailable:
 javac -source 8 -target 8 -encoding UTF-8 -cp "$CP" -d "$CLASSES" $(find src -name '*.java')
 ```
 
+## Verified fallback build without a local VP installation
+
+This was used successfully while producing the fixed zip on a machine without Visual Paradigm installed. It does not replace a real VP install for runtime testing, but it produces a plugin zip and passes the importer regression tests.
+
+It compiles only the changed sources against the compiled classes from the official `v1.0.0` release, plus:
+
+- `openapi.jar` from `leonidv/vp-plugin-template` (Visual Paradigm 16.3 Open API)
+- Jackson 2.17.2 from Maven Central
+- `lib/plantuml.jar` from this repository
+
+```bash
+set -euo pipefail
+TMP="$HOME/.cache/plantuml-vp-build"
+mkdir -p "$TMP"
+
+curl -sSL -o "$TMP/vp-openapi.jar" \
+  https://raw.githubusercontent.com/leonidv/vp-plugin-template/master/lib/openapi.jar
+curl -sSL -o "$TMP/plugin-v1.zip" \
+  https://github.com/nbourdi/PlantUML-VP-Plugin/releases/download/v1.0.0/plugin-plantuml-vp-v1.0.0.zip
+
+for a in jackson-core jackson-databind jackson-annotations; do
+  curl -sSL -o "$TMP/$a.jar" \
+    "https://repo1.maven.org/maven2/com/fasterxml/jackson/core/$a/2.17.2/$a-2.17.2.jar"
+done
+
+rm -rf "$TMP/release-classes"
+mkdir -p "$TMP/release-classes"
+python3 - <<PY
+import pathlib, zipfile
+z = zipfile.ZipFile("$TMP/plugin-v1.zip")
+out = pathlib.Path("$TMP/release-classes")
+for n in z.namelist():
+    if '/classes/' in n and n.endswith('.class'):
+        p = out / n.split('/classes/', 1)[1]
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_bytes(z.read(n))
+PY
+
+CP="$TMP/release-classes:$TMP/vp-openapi.jar:$PWD/lib/plantuml.jar:$TMP/jackson-core.jar:$TMP/jackson-databind.jar:$TMP/jackson-annotations.jar"
+rm -rf build/classes build/test-classes
+mkdir -p build/classes build/test-classes
+
+javac --release 8 -encoding UTF-8 -cp "$CP" -d build/classes \
+  src/plugins/plantUML/models/ActivationData.java \
+  src/plugins/plantUML/models/CombinedFragment.java \
+  src/plugins/plantUML/models/MessageData.java \
+  src/plugins/plantUML/imports/importers/SequenceDiagramImporter.java \
+  src/plugins/plantUML/imports/creators/SequenceDiagramCreator.java \
+  src/plugins/plantUML/imports/importers/DiagramImportPipeline.java
+
+javac --release 8 -encoding UTF-8 -cp "build/classes:$CP" -d build/test-classes \
+  tests/SequenceDiagramImporterTest.java
+java -cp "build/test-classes:build/classes:$CP" SequenceDiagramImporterTest
+```
+
+Expected:
+
+```text
+SequenceDiagramImporter regression tests passed
+```
+
+Then stage the zip as in the Linux/macOS section: copy `plugin.xml`, `icons/`, `lib/` and the merged classes (`release-classes` overlaid by `build/classes`) into a folder and zip its contents.
+
+The produced zip from this build was `build/plugin-plantuml-vp-sequence-fix.zip`.
+
+On Windows, replace `:` with `;` in the classpath and use PowerShell `curl` / `Compress-Archive` equivalents.
+
 ## Install
 
 1. In Visual Paradigm, open **Help → Install Plugin**.
