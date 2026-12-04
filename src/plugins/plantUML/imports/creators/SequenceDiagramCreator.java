@@ -87,6 +87,10 @@ public class SequenceDiagramCreator extends  DiagramCreator {
 
         // bars go last, once the fragments have finished pushing messages down
         activationDatas.forEach(activation -> placeActivation(activation, messageDatas));
+
+        // now the bars have real bounds, snap each recursive loop onto them
+        refineRecursiveMessages(messageDatas);
+
         IDiagramElement[] iDiagramElements = sequenceDiagram.toDiagramElementArray();
 
         for (IDiagramElement diagramElement : iDiagramElements) {
@@ -537,6 +541,31 @@ public class SequenceDiagramCreator extends  DiagramCreator {
         return 100;
     }
 
+    // the first pass can only guess the bar x from the depth, so align the loop once the bars are placed
+    private void refineRecursiveMessages(List<MessageData> messages) {
+        for (MessageData message : messages) {
+            if (!message.isRecursive()) {
+                continue;
+            }
+            IMessageUIModel connector = messageShapes.get(message);
+            Point[] points = pointsOf(message);
+            if (connector == null || points.length < 2) {
+                continue;
+            }
+            IActivationUIModel fromBar = activationShapes.get(message.getFromActivation());
+            IActivationUIModel toBar = activationShapes.get(message.getToActivation());
+            int outerEdge = fromBar == null ? points[0].x : fromBar.getX() + fromBar.getWidth();
+            int innerEdge = toBar == null ? points[points.length - 1].x : toBar.getX() + toBar.getWidth();
+            int loopEdge = Math.max(outerEdge, innerEdge) + RECURSIVE_LOOP_WIDTH;
+
+            connector.clearPoints();
+            connector.addPoint(new Point(outerEdge, points[0].y));
+            connector.addPoint(new Point(loopEdge, points[0].y));
+            connector.addPoint(new Point(loopEdge, points[points.length - 1].y));
+            connector.addPoint(new Point(innerEdge, points[points.length - 1].y));
+        }
+    }
+
     private Point[] pointsOf(MessageData message) {
         IMessageUIModel connector = messageShapes.get(message);
         Point[] points = connector == null ? null : connector.getPoints();
@@ -623,6 +652,18 @@ public class SequenceDiagramCreator extends  DiagramCreator {
             lostFoundShapes.put(messageData, toShape);
         } else {
             messageModel.setTo(toElement);
+        }
+
+        if (messageData.isRecursive()) {
+            IActivationUIModel fromBar = activationShapes.get(messageData.getFromActivation());
+            IActivationUIModel toBar = activationShapes.get(messageData.getToActivation());
+            // both ends are the same lifeline; vp needs the two different bars as connector ends
+            if (fromBar != null) {
+                fromShape = fromBar;
+            }
+            if (toBar != null) {
+                toShape = toBar;
+            }
         }
 
         // messages are deliberately not attached to their bars with setFromActivation / setToActivation
