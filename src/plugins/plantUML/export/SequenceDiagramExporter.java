@@ -175,7 +175,8 @@ public class SequenceDiagramExporter extends DiagramExporter {
 		} else if (messageModel.getType() == IMessage.TYPE_DURATION_MESSAGE) {
 			int durationHeight = messageModel.getDurationHeight();
 			messageData.setDuration(durationHeight);
-		} else if (messageModel.getType() == IMessage.TYPE_RECURSIVE_MESSAGE) {
+		} else if (messageModel.getType() == IMessage.TYPE_RECURSIVE_MESSAGE
+				|| messageModel.getType() == IMessage.TYPE_SELF_MESSAGE) {
 			messageData.setRecursive(true);
 		}
 
