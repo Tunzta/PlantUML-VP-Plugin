@@ -596,6 +596,18 @@ public class SequenceDiagramCreator extends  DiagramCreator {
         IModelElement fromElement = elementMap.get(fromCode);
         IModelElement toElement = elementMap.get(toCode);
         checkForCallOperation(toElement, messageModel, messageData);
+        // a recursive message must start at the caller's bar and end at the nested bar,
+        // otherwise vp anchors the arrow to the middle of the lifeline
+        if (messageData.isRecursive()) {
+            IActivation fromActivation = activationModels.get(messageData.getFromActivation());
+            IActivation toActivation = activationModels.get(messageData.getToActivation());
+            if (fromActivation != null) {
+                messageModel.setFromActivation(fromActivation);
+            }
+            if (toActivation != null) {
+                messageModel.setToActivation(toActivation);
+            }
+        }
         IShapeUIModel fromShape = (IShapeUIModel) shapeMap.get(fromElement);
         IShapeUIModel toShape = (IShapeUIModel) shapeMap.get(toElement);
         if (messageData.isFound()) {
